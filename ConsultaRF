@@ -1,0 +1,305 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Emissão de Comprovante - Receita Federal</title>
+  <script src="https://cdn.jsdelivr.net/npm/react@18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/react-dom@18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@babel/standalone@7.20.15/babel.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body {
+      background-color: #f3f4f6;
+      color: #1f2937;
+      font-family: 'Arial', sans-serif;
+    }
+    .header {
+      background-color: #003087;
+      color: #ffffff;
+      padding: 1.5rem;
+      text-align: center;
+    }
+    .card {
+      background: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 0.5rem;
+      box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+      padding: 2rem;
+    }
+    .input-field {
+      border: 1px solid #d1d5db;
+      border-radius: 0.25rem;
+      padding: 0.75rem;
+      width: 100%;
+      font-size: 1rem;
+    }
+    .input-field:focus {
+      outline: none;
+      border-color: #003087;
+      box-shadow: 0 0 0 3px rgba(0, 48, 135, 0.2);
+    }
+    .btn {
+      background-color: #003087;
+      color: #ffffff;
+      padding: 0.75rem 1.5rem;
+      border-radius: 0.25rem;
+      font-weight: 600;
+      transition: background-color 0.2s;
+    }
+    .btn:hover {
+      background-color: #00205b;
+    }
+    .btn-download {
+      background-color: #10b981;
+    }
+    .btn-download:hover {
+      background-color: #059669;
+    }
+    .result-box {
+      margin-top: 1.5rem;
+      padding: 1rem;
+      border: 1px solid #e5e7eb;
+      border-radius: 0.25rem;
+      background-color: #f9fafb;
+    }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+    const { useState } = React;
+    const { jsPDF } = window.jspdf;
+
+    const App = () => {
+      const [type, setType] = useState('cpf');
+      const [formData, setFormData] = useState({
+        name: '',
+        state: '',
+        birthDate: '',
+        branch: '',
+      });
+      const [error, setError] = useState('');
+      const [comprovante, setComprovante] = useState(null);
+
+      const estados = [
+        'AC', 'AL', 'AP', 'AM', 'BA', 'CE', 'DF', 'ES', 'GO', 'MA', 'MT', 'MS',
+        'MG', 'PA', 'PB', 'PR', 'PE', 'PI', 'RJ', 'RN', 'RS', 'RO', 'RR', 'SC',
+        'SP', 'SE', 'TO',
+      ];
+
+      const ramos = [
+        'Comércio', 'Indústria', 'Serviços', 'Tecnologia', 'Agronegócio', 'Educação',
+        'Saúde', 'Construção', 'Transporte', 'Outros',
+      ];
+
+      const generateDocumentNumber = (type) => {
+        if (type === 'cpf') {
+          const digits = Array.from({ length: 11 }, () => Math.floor(Math.random() * 10)).join('');
+          return digits.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, '$1.$2.$3-$4');
+        } else {
+          const digits = Array.from({ length: 14 }, () => Math.floor(Math.random() * 10)).join('');
+          return digits.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/, '$1.$2.$3/$4-$5');
+        }
+      };
+
+      const validateForm = () => {
+        if (!formData.name.trim()) {
+          return type === 'cpf' ? 'Por favor, insira o nome.' : 'Por favor, insira o nome do proprietário.';
+        }
+        if (!formData.state) {
+          return type === 'cpf' ? 'Por favor, selecione o estado.' : 'Por favor, selecione o estado da sede.';
+        }
+        if (type === 'cpf' && !formData.birthDate) {
+          return 'Por favor, insira a data de nascimento.';
+        }
+        if (type === 'cnpj' && !formData.branch) {
+          return 'Por favor, selecione o ramo da empresa.';
+        }
+        return '';
+      };
+
+      const handleSubmit = (e) => {
+        e.preventDefault();
+        setError('');
+        setComprovante(null);
+
+        const validationError = validateForm();
+        if (validationError) {
+          setError(validationError);
+          return;
+        }
+
+        const documentNumber = generateDocumentNumber(type);
+        setComprovante({
+          type,
+          documentNumber,
+          ...formData,
+          emissionDate: new Date().toLocaleDateString('pt-BR'),
+        });
+      };
+
+      const handleDownload = () => {
+        const doc = new jsPDF();
+        doc.setFontSize(16);
+        doc.text('Comprovante de Emissão - Receita Federal', 20, 20);
+        doc.setFontSize(12);
+        doc.text(`Tipo: ${comprovante.type.toUpperCase()}`, 20, 40);
+        doc.text(`${comprovante.type === 'cpf' ? 'Nome' : 'Proprietário'}: ${comprovante.name}`, 20, 50);
+        doc.text(`${comprovante.type === 'cpf' ? 'Estado' : 'Estado da Sede'}: ${comprovante.state}`, 20, 60);
+        if (comprovante.type === 'cpf') {
+          doc.text(`Data de Nascimento: ${comprovante.birthDate}`, 20, 70);
+          doc.text(`CPF: ${comprovante.documentNumber}`, 20, 80);
+        } else {
+          doc.text(`Ramo: ${comprovante.branch}`, 20, 70);
+          doc.text(`CNPJ: ${comprovante.documentNumber}`, 20, 80);
+        }
+        doc.text(`Data de Emissão: ${comprovante.emissionDate}`, 20, 90);
+        doc.text('Receita Federal do Brasil', 20, 110);
+        doc.save(`comprovante_${comprovante.type}_${comprovante.documentNumber.replace(/[./-]/g, '')}.pdf`);
+      };
+
+      const handleInputChange = (e) => {
+        const { name, value } = e.target;
+        setFormData((prev) => ({ ...prev, [name]: value }));
+      };
+
+      return (
+        <div>
+          <header className="header">
+            <h1 className="text-3xl font-bold">Receita Federal do Brasil</h1>
+            <p className="mt-2 text-lg">Emissão de Comprovante de CPF/CNPJ</p>
+          </header>
+          <div className="container mx-auto p-6">
+            <div className="card max-w-2xl mx-auto">
+              <h2 className="text-xl font-semibold mb-4">Emissão de Comprovante</h2>
+              <div className="mb-4">
+                <label className="block text-sm font-medium text-gray-700 mb-1">Tipo de Documento</label>
+                <div className="flex space-x-4">
+                  <label className="flex items-center">
+                    <input
+                      type="radio"
+                      name="type"
+                      value="cpf"
+                      checked={type === 'cpf'}
+                      onChange={() => setType('cpf')}
+                      className="mr-2"
+                    />
+                    CPF
+                  </label>
+                  <label className="flex items-center">
+                    <input
+                      type="radio"
+                      name="type"
+                      value="cnpj"
+                      checked={type === 'cnpj'}
+                      onChange={() => setType('cnpj')}
+                      className="mr-2"
+                    />
+                    CNPJ
+                  </label>
+                </div>
+              </div>
+              <form onSubmit={handleSubmit}>
+                <div className="mb-4">
+                  <label htmlFor="name" className="block text-sm font-medium text-gray-700 mb-1">
+                    {type === 'cpf' ? 'Nome Completo' : 'Nome do Proprietário'}
+                  </label>
+                  <input
+                    id="name"
+                    name="name"
+                    type="text"
+                    className="input-field"
+                    placeholder={type === 'cpf' ? 'Ex: João Silva' : 'Ex: Maria Oliveira'}
+                    value={formData.name}
+                    onChange={handleInputChange}
+                  />
+                </div>
+                <div className="mb-4">
+                  <label htmlFor="state" className="block text-sm font-medium text-gray-700 mb-1">
+                    {type === 'cpf' ? 'Estado' : 'Estado da Sede'}
+                  </label>
+                  <select
+                    id="state"
+                    name="state"
+                    className="input-field"
+                    value={formData.state}
+                    onChange={handleInputChange}
+                  >
+                    <option value="">Selecione</option>
+                    {estados.map((estado) => (
+                      <option key={estado} value={estado}>{estado}</option>
+                    ))}
+                  </select>
+                </div>
+                {type === 'cpf' ? (
+                  <div className="mb-4">
+                    <label htmlFor="birthDate" className="block text-sm font-medium text-gray-700 mb-1">
+                      Data de Nascimento
+                    </label>
+                    <input
+                      id="birthDate"
+                      name="birthDate"
+                      type="date"
+                      className="input-field"
+                      value={formData.birthDate}
+                      onChange={handleInputChange}
+                    />
+                  </div>
+                ) : (
+                  <div className="mb-4">
+                    <label htmlFor="branch" className="block text-sm font-medium text-gray-700 mb-1">
+                      Ramo da Empresa
+                    </label>
+                    <select
+                      id="branch"
+                      name="branch"
+                      className="input-field"
+                      value={formData.branch}
+                      onChange={handleInputChange}
+                    >
+                      <option value="">Selecione</option>
+                      {ramos.map((ramo) => (
+                        <option key={ramo} value={ramo}>{ramo}</option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+                {error && <p className="text-red-600 text-sm mb-4">{error}</p>}
+                <button type="submit" className="btn">
+                  Emitir Comprovante
+                </button>
+              </form>
+              {comprovante && (
+                <div className="result-box">
+                  <h3 className="text-lg font-semibold">Comprovante Emitido</h3>
+                  <p><strong>Tipo:</strong> {comprovante.type.toUpperCase()}</p>
+                  <p><strong>{comprovante.type === 'cpf' ? 'Nome' : 'Proprietário'}:</strong> {comprovante.name}</p>
+                  <p><strong>{comprovante.type === 'cpf' ? 'Estado' : 'Estado da Sede'}:</strong> {comprovante.state}</p>
+                  {comprovante.type === 'cpf' ? (
+                    <p><strong>Data de Nascimento:</strong> {comprovante.birthDate}</p>
+                  ) : (
+                    <p><strong>Ramo:</strong> {comprovante.branch}</p>
+                  )}
+                  <p><strong>{comprovante.type === 'cpf' ? 'CPF' : 'CNPJ'}:</strong> {comprovante.documentNumber}</p>
+                  <p><strong>Data de Emissão:</strong> {comprovante.emissionDate}</p>
+                  <button onClick={handleDownload} className="btn btn-download mt-4">
+                    Baixar Comprovante (PDF)
+                  </button>
+                </div>
+              )}
+            </div>
+          </div>
+          <footer className="bg-gray-100 p-4 text-center text-sm text-gray-600">
+            <p>Receita Federal do Brasil © 2025 - Sistema de Emissão Simulado</p>
+            <p>Para serviços oficiais, acesse: www.gov.br/receitafederal</p>
+          </footer>
+        </div>
+      );
+    };
+
+    ReactDOM.render(<App />, document.getElementById('root'));
+  </script>
+</body>
+</html>
